@@ -1,0 +1,260 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+
+local lp = Players.LocalPlayer
+local camera = workspace.CurrentCamera
+
+--------------------------------------------------
+-- GUI
+--------------------------------------------------
+local gui = Instance.new("ScreenGui")
+gui.Name = "PlayerHub"
+gui.ResetOnSpawn = false
+gui.Parent = lp:WaitForChild("PlayerGui")
+
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 340, 0, 420)
+frame.Position = UDim2.new(0, 20, 0.5, -210)
+frame.BackgroundColor3 = Color3.fromRGB(25,25,25)
+frame.BorderSizePixel = 0
+frame.Active = true
+frame.Parent = gui
+
+--------------------------------------------------
+-- TITLE
+--------------------------------------------------
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, -60, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "Player Hub"
+title.TextColor3 = Color3.fromRGB(255,255,255)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 16
+title.Parent = frame
+
+--------------------------------------------------
+-- DESTROY BUTTON
+--------------------------------------------------
+local destroyBtn = Instance.new("TextButton")
+destroyBtn.Size = UDim2.new(0, 30, 0, 30)
+destroyBtn.Position = UDim2.new(1, -30, 0, 0)
+destroyBtn.Text = "X"
+destroyBtn.BackgroundColor3 = Color3.fromRGB(150,50,50)
+destroyBtn.TextColor3 = Color3.fromRGB(255,255,255)
+destroyBtn.Parent = frame
+
+destroyBtn.MouseButton1Click:Connect(function()
+	gui:Destroy()
+end)
+
+--------------------------------------------------
+-- SEARCH BAR
+--------------------------------------------------
+local search = Instance.new("TextBox")
+search.Size = UDim2.new(1, -10, 0, 30)
+search.Position = UDim2.new(0, 5, 0, 35)
+search.PlaceholderText = "Search player..."
+search.BackgroundColor3 = Color3.fromRGB(40,40,40)
+search.TextColor3 = Color3.fromRGB(255,255,255)
+search.Parent = frame
+
+--------------------------------------------------
+-- SCROLL
+--------------------------------------------------
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -10, 1, -80)
+scroll.Position = UDim2.new(0, 5, 0, 70)
+scroll.BackgroundTransparency = 1
+scroll.ScrollBarThickness = 6
+scroll.Parent = frame
+
+local layout = Instance.new("UIListLayout")
+layout.Parent = scroll
+
+--------------------------------------------------
+-- DRAG FIX (WORKS EVERYWHERE)
+--------------------------------------------------
+local dragging = false
+local dragInput, dragStart, startPos
+
+local function update(input)
+	local delta = input.Position - dragStart
+	frame.Position = UDim2.new(
+		startPos.X.Scale,
+		startPos.X.Offset + delta.X,
+		startPos.Y.Scale,
+		startPos.Y.Offset + delta.Y
+	)
+end
+
+frame.InputBegan:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseButton1
+	or input.UserInputType == Enum.UserInputType.Touch then
+
+		dragging = true
+		dragStart = input.Position
+		startPos = frame.Position
+
+		input.Changed:Connect(function()
+			if input.UserInputState == Enum.UserInputState.End then
+				dragging = false
+			end
+		end)
+	end
+end)
+
+frame.InputChanged:Connect(function(input)
+	if input.UserInputType == Enum.UserInputType.MouseMovement
+	or input.UserInputType == Enum.UserInputType.Touch then
+		dragInput = input
+	end
+end)
+
+UserInputService.InputChanged:Connect(function(input)
+	if input == dragInput and dragging then
+		update(input)
+	end
+end)
+
+--------------------------------------------------
+-- FUNCTIONS
+--------------------------------------------------
+local function spectate(plr)
+	local char = plr.Character
+	if char and char:FindFirstChild("Humanoid") then
+		camera.CameraSubject = char.Humanoid
+	end
+end
+
+local function teleport(plr)
+	local myChar = lp.Character
+	local targetChar = plr.Character
+
+	if myChar and targetChar then
+		local hrp1 = myChar:FindFirstChild("HumanoidRootPart")
+		local hrp2 = targetChar:FindFirstChild("HumanoidRootPart")
+
+		if hrp1 and hrp2 then
+			hrp1.CFrame = hrp2.CFrame + Vector3.new(2,0,0)
+		end
+	end
+end
+
+local function copyName(name)
+	if setclipboard then
+		setclipboard(name)
+	else
+		warn("Clipboard not supported")
+	end
+end
+
+--------------------------------------------------
+-- CREATE ROW
+--------------------------------------------------
+local function createRow(plr)
+	local row = Instance.new("Frame")
+	row.Size = UDim2.new(1, -5, 0, 40)
+	row.BackgroundColor3 = Color3.fromRGB(40,40,40)
+	row.Parent = scroll
+
+	-- avatar
+	local avatar = Instance.new("ImageLabel")
+	avatar.Size = UDim2.new(0, 30, 0, 30)
+	avatar.Position = UDim2.new(0, 5, 0.5, -15)
+	avatar.BackgroundTransparency = 1
+	avatar.Parent = row
+
+	local thumb = Players:GetUserThumbnailAsync(
+		plr.UserId,
+		Enum.ThumbnailType.HeadShot,
+		Enum.ThumbnailSize.Size48x48
+	)
+	avatar.Image = thumb
+
+	-- name
+	local name = Instance.new("TextLabel")
+	name.Size = UDim2.new(0.3, 0, 1, 0)
+	name.Position = UDim2.new(0, 40, 0, 0)
+	name.BackgroundTransparency = 1
+	name.Text = plr.Name
+	name.TextColor3 = Color3.fromRGB(255,255,255)
+	name.Font = Enum.Font.Gotham
+	name.TextSize = 12
+	name.TextXAlignment = Enum.TextXAlignment.Left
+	name.Parent = row
+
+	-- buttons
+	local function makeBtn(text, posX)
+		local btn = Instance.new("TextButton")
+		btn.Size = UDim2.new(0.18, -2, 0.7, 0)
+		btn.Position = UDim2.new(posX, 0, 0.15, 0)
+		btn.Text = text
+		btn.BackgroundColor3 = Color3.fromRGB(70,70,70)
+		btn.TextColor3 = Color3.fromRGB(255,255,255)
+		btn.Font = Enum.Font.Gotham
+		btn.TextSize = 10
+		btn.Parent = row
+		return btn
+	end
+
+	local tpBtn = makeBtn("TP", 0.45)
+	local specBtn = makeBtn("View", 0.63)
+	local copyBtn = makeBtn("Copy", 0.81)
+
+	tpBtn.MouseButton1Click:Connect(function()
+		teleport(plr)
+	end)
+
+	specBtn.MouseButton1Click:Connect(function()
+		spectate(plr)
+	end)
+
+	copyBtn.MouseButton1Click:Connect(function()
+		copyName(plr.Name)
+	end)
+end
+
+--------------------------------------------------
+-- REFRESH
+--------------------------------------------------
+local function refresh()
+	for _, v in ipairs(scroll:GetChildren()) do
+		if v:IsA("Frame") then
+			v:Destroy()
+		end
+	end
+
+	for _, plr in ipairs(Players:GetPlayers()) do
+		createRow(plr)
+	end
+
+	task.wait()
+	scroll.CanvasSize = UDim2.new(0,0,0,layout.AbsoluteContentSize.Y)
+end
+
+--------------------------------------------------
+-- SEARCH FILTER
+--------------------------------------------------
+search:GetPropertyChangedSignal("Text"):Connect(function()
+	local text = search.Text:lower()
+
+	for _, v in ipairs(scroll:GetChildren()) do
+		if v:IsA("Frame") then
+			local nameLabel = v:FindFirstChildOfClass("TextLabel")
+			if nameLabel then
+				v.Visible = nameLabel.Text:lower():find(text) ~= nil
+			end
+		end
+	end
+end)
+
+--------------------------------------------------
+-- AUTO UPDATE
+--------------------------------------------------
+Players.PlayerAdded:Connect(refresh)
+Players.PlayerRemoving:Connect(refresh)
+
+--------------------------------------------------
+-- START
+--------------------------------------------------
+refresh()
